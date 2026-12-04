@@ -1,5 +1,8 @@
 #!/usr/bin/osascript -l JavaScript
 
+// Test:     ja - test/evaluate-jxa.test.ts mit einer Attrappe von Things (6 Faelle, in CI), dazu ein echter Lauf gegen Things 3 im PR · netztaucher/things-mcp#10
+// Rueckweg: entfällt - liest nur
+
 // ============================================================================
 // HELPER FUNCTIONS
 // ============================================================================
@@ -65,7 +68,15 @@ function normalizeSingle(value) {
   }
 
   if (typeof value.length === "function") {
-    const count = value.length();
+    // Eine einzelne Referenz (z. B. item.project()) hat ebenfalls length als
+    // Funktion. Dort wirft der Aufruf "Can't convert types" (things-mcp#10):
+    // dann ist value selbst das Objekt.
+    let count;
+    try {
+      count = value.length();
+    } catch (err) {
+      return value;
+    }
     if (count > 0) {
       return value[0];
     }
@@ -218,8 +229,8 @@ function renderTodo(item) {
     title: safeString(item.name()),
     status: safeStatus(item),
     notes: valueOrEmpty(callMaybe(item, "notes")),
-    when: isoDate(callMaybe(item, "startDate")),
-    deadline: isoDate(callMaybe(item, "deadline")),
+    when: isoDate(callMaybe(item, "activationDate")),
+    deadline: isoDate(callMaybe(item, "dueDate")),
     completed_at: isoDate(callMaybe(item, "completionDate")),
     tags: toStringArray(callMaybe(item, "tagNames")),
     project: renderRef(callMaybe(item, "project")),
@@ -249,8 +260,8 @@ function renderTodoInHeading(item) {
     title: safeString(item.name()),
     status: safeStatus(item),
     notes: valueOrEmpty(callMaybe(item, "notes")),
-    when: isoDate(callMaybe(item, "startDate")),
-    deadline: isoDate(callMaybe(item, "deadline")),
+    when: isoDate(callMaybe(item, "activationDate")),
+    deadline: isoDate(callMaybe(item, "dueDate")),
     completed_at: isoDate(callMaybe(item, "completionDate")),
     tags: toStringArray(callMaybe(item, "tagNames")),
   });
@@ -283,8 +294,8 @@ function renderProject(item) {
     title: safeString(item.name()),
     status: safeStatus(item),
     notes: valueOrEmpty(callMaybe(item, "notes")),
-    when: isoDate(callMaybe(item, "startDate")),
-    deadline: isoDate(callMaybe(item, "deadline")),
+    when: isoDate(callMaybe(item, "activationDate")),
+    deadline: isoDate(callMaybe(item, "dueDate")),
     completed_at: isoDate(callMaybe(item, "completionDate")),
     tags: toStringArray(callMaybe(item, "tagNames")),
     area: renderRef(callMaybe(item, "area")),
@@ -319,6 +330,26 @@ function renderTag(item) {
 // MAIN FUNCTION - Handle both direct IDs and Things URLs
 // ============================================================================
 
+// Ein Fehler beim Aufbereiten ist kein "nicht gefunden": das Objekt existiert
+// (things-mcp#10). Er kommt als render_failed zurueck, mit der Meldung.
+function renderOrError(render, item, thingID) {
+  try {
+    return JSON.stringify(render(item));
+  } catch (err) {
+    return JSON.stringify({ error: "render_failed", id: thingID, message: String(err && err.message ? err.message : err) });
+  }
+}
+
+// byId liefert immer einen Verweis; erst id() zeigt, ob es das Objekt gibt.
+function existingById(collection, thingID) {
+  try {
+    const candidate = collection.byId(thingID);
+    return safeString(candidate.id()) === thingID ? candidate : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 function run(argv) {
   if (!argv || argv.length === 0) {
     return JSON.stringify({ error: "missing_id_or_url" });
@@ -349,43 +380,59 @@ function run(argv) {
   }
 
   // Try to find in todos (most common)
+  let todoMatch = [];
   try {
-    const todoMatch = Things.toDos.whose({ id: thingID })();
-    if (todoMatch.length > 0) {
-      return JSON.stringify(renderTodo(todoMatch[0]));
-    }
+    todoMatch = Things.toDos.whose({ id: thingID })();
   } catch (err) {
     console.log("DEBUG: Error searching todos:", err.message);
   }
+  if (todoMatch.length > 0) {
+    return renderOrError(renderTodo, todoMatch[0], thingID);
+  }
 
   // Try to find in projects
+  let projectMatch = [];
   try {
-    const projectMatch = Things.projects.whose({ id: thingID })();
-    if (projectMatch.length > 0) {
-      return JSON.stringify(renderProject(projectMatch[0]));
-    }
+    projectMatch = Things.projects.whose({ id: thingID })();
   } catch (err) {
     console.log("DEBUG: Error searching projects:", err.message);
   }
+  if (projectMatch.length > 0) {
+    return renderOrError(renderProject, projectMatch[0], thingID);
+  }
 
   // Try to find in areas
+  let areaMatch = [];
   try {
-    const areaMatch = Things.areas.whose({ id: thingID })();
-    if (areaMatch.length > 0) {
-      return JSON.stringify(renderArea(areaMatch[0]));
-    }
+    areaMatch = Things.areas.whose({ id: thingID })();
   } catch (err) {
     console.log("DEBUG: Error searching areas:", err.message);
   }
+  if (areaMatch.length > 0) {
+    return renderOrError(renderArea, areaMatch[0], thingID);
+  }
 
   // Try to find in tags
+  let tagMatch = [];
   try {
-    const tagMatch = Things.tags.whose({ id: thingID })();
-    if (tagMatch.length > 0) {
-      return JSON.stringify(renderTag(tagMatch[0]));
-    }
+    tagMatch = Things.tags.whose({ id: thingID })();
   } catch (err) {
     console.log("DEBUG: Error searching tags:", err.message);
+  }
+  if (tagMatch.length > 0) {
+    return renderOrError(renderTag, tagMatch[0], thingID);
+  }
+
+  // Things.toDos und Things.projects enthalten keine Eintraege aus dem Logbuch
+  // (erledigt, abgebrochen), byId findet sie (things-mcp#10). Projekte zuerst:
+  // toDos.byId liefert auch Projekte, projects.byId wirft bei einem To-do.
+  const loggedProject = existingById(Things.projects, thingID);
+  if (loggedProject) {
+    return renderOrError(renderProject, loggedProject, thingID);
+  }
+  const loggedTodo = existingById(Things.toDos, thingID);
+  if (loggedTodo) {
+    return renderOrError(renderTodo, loggedTodo, thingID);
   }
 
   return JSON.stringify({ error: "not_found", id: thingID });

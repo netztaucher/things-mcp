@@ -1,6 +1,6 @@
 #!/usr/bin/osascript -l JavaScript
 
-// Test:     ja - test/evaluate-jxa.test.ts mit einer Attrappe von Things (6 Faelle, in CI), dazu ein echter Lauf gegen Things 3 im PR · netztaucher/things-mcp#10
+// Test:     ja - test/evaluate-jxa.test.ts mit einer Attrappe von Things (7 Faelle, in CI), dazu ein echter Lauf gegen Things 3 im PR · netztaucher/things-mcp#10
 // Rueckweg: entfällt - liest nur
 
 // ============================================================================
@@ -116,6 +116,14 @@ function toArray(value) {
 }
 
 function toStringArray(value) {
+  // tagNames kommt aus Things als ein String: "Projekt, now". toArray wuerde
+  // ihn in einzelne Zeichen zerlegen. Trennung wie splitTags in things-read.jxa.
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+  }
   return toArray(value).map((entry) => safeString(entry));
 }
 

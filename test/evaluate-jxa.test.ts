@@ -33,6 +33,9 @@ function todoInProject() {
     name: () => "Probe",
     status: () => "open",
     notes: () => "",
+    // Things kennt activationDate und dueDate, startDate und deadline werfen.
+    activationDate: () => new Date("2026-12-14T23:00:00.000Z"),
+    dueDate: () => null,
     startDate: cantConvert,
     deadline: cantConvert,
     completionDate: () => null,
@@ -77,6 +80,8 @@ describe("scripts/things-evaluate-url.jxa", () => {
     expect(result.status).toBe("open");
     expect(result.project).toEqual({ id: "P1", title: "infra" });
     expect(result.area).toBeNull();
+    expect(result.when).toBe("2026-12-14T23:00:00.000Z");
+    expect(result.deadline).toBeNull();
   });
 
   it("nimmt die ID auch aus einer things:///show-URL", () => {

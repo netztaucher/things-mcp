@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed (netztaucher)
+- `evaluate` meldete `not_found` fuer jedes Todo in einem Projekt: `normalizeSingle()` rief `length()` an der einzelnen Projekt-Referenz auf, das wirft in Things 3 (#10)
+- `evaluate` findet Eintraege aus dem Logbuch ueber `byId`, Projekte vor To-dos
+- Fehler beim Aufbereiten kommen als `render_failed` zurueck statt als `not_found`
+
 ### Added (netztaucher)
 - Server-Instructions aus der Datei in `THINGS_MCP_INSTRUCTIONS` (Sortierregeln ausserhalb des Repos)
 

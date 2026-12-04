@@ -193,6 +193,7 @@ Antwort (JSON als Text):
 ### evaluate, show, search, version
 
 - `evaluate`: `id` oder `url` (`things:///show?id=…`), liefert das Element als JSON. Datumswerte dort in UTC (`toISOString`), Mitternacht MEZ erscheint als Vortag 23:00 Z. Die Lesewerkzeuge rechnen lokal.
+  Findet auch erledigte und abgebrochene Eintraege aus dem Logbuch. `not_found` heisst: die ID gibt es nicht. Scheitert nur das Aufbereiten, kommt `render_failed` mit der Meldung von Things (#10).
 - `show`: `id` (auch eingebaute Listen wie `today`) oder `query`, dazu `filter` (Tags). Oeffnet nur die Oberflaeche.
 - `search`: `query`. Oeffnet nur die Oberflaeche.
 - `version`: oeffnet `things:///version`.

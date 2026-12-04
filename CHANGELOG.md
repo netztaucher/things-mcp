@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Fixed (netztaucher)
+- `evaluate` gibt `tags` als Liste der Tags zurueck. Things liefert `tagNames` als einen String, er wurde in einzelne Zeichen zerlegt (`dev` wurde zu `d`, `e`, `v`)
 - `evaluate` meldete `not_found` fuer jedes Todo in einem Projekt: `normalizeSingle()` rief `length()` an der einzelnen Projekt-Referenz auf, das wirft in Things 3 (#10)
 - `evaluate` findet Eintraege aus dem Logbuch ueber `byId`, Projekte vor To-dos
 - Fehler beim Aufbereiten kommen als `render_failed` zurueck statt als `not_found`

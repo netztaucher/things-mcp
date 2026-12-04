@@ -84,6 +84,24 @@ describe("scripts/things-evaluate-url.jxa", () => {
     expect(result.deadline).toBeNull();
   });
 
+  it("trennt tagNames am Komma statt in einzelne Zeichen", () => {
+    const mitTags = { ...todoInProject(), tagNames: () => "Projekt, now" };
+    const ohneTags = evaluate("T1", {
+      toDos: collection([todoInProject()]),
+      projects: empty,
+      areas: empty,
+      tags: empty,
+    });
+    const result = evaluate("T1", {
+      toDos: collection([mitTags]),
+      projects: empty,
+      areas: empty,
+      tags: empty,
+    });
+    expect(result.tags).toEqual(["Projekt", "now"]);
+    expect(ohneTags.tags).toEqual([]);
+  });
+
   it("nimmt die ID auch aus einer things:///show-URL", () => {
     const result = evaluate("things:///show?id=T1", {
       toDos: collection([todoInProject()]),

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Test:     ja - test/filter-policy.test.ts und test/filter-proxy.test.ts · netztaucher/things-mcp
-// Rueckweg: nein - Eintrag things-filter aus der MCP-Konfiguration entfernen, noch nicht gelaufen
+// Test:     ja - test/filter-policy.test.ts und test/filter-proxy.test.ts · netztaucher/things-mcp#13
+// Rueckweg: nein - Eintrag things-filter aus der MCP-Konfiguration entfernen, noch nicht gelaufen · netztaucher/things-mcp#13
 //
 // Things-Filter: MCP-Server vor dem offiziellen Server von Cultured Code
 // (`thingscli mcp`). Reicht Lesen durch, prueft jeden Schreibzugriff gegen

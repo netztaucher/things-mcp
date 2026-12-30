@@ -10,6 +10,7 @@
 - `evaluate` liest `when` und `deadline` aus `activationDate` und `dueDate`. `startDate` und `deadline` gibt es in Things 3 nicht, die Felder fehlten immer
 
 ### Added (netztaucher)
+- Things-Filter (`dist/filter/index.js`): prueft Schreibzugriffe auf den offiziellen Things-MCP-Server gegen eine Regeldatei
 - Server-Instructions aus der Datei in `THINGS_MCP_INSTRUCTIONS` (Sortierregeln ausserhalb des Repos)
 
 ### Security

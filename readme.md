@@ -10,6 +10,7 @@ Herkunft: [jimfilippou/things-mcp](https://github.com/jimfilippou/things-mcp) â†
 - [Einrichten](#einrichten)
 - [Token](#token)
 - [Sortierregeln](#sortierregeln)
+- [Things-Filter](#things-filter)
 - [Werkzeuge im Detail](#werkzeuge-im-detail)
 - [Entwicklung](#entwicklung)
 - [Abweichungen vom Upstream](#abweichungen-vom-upstream)
@@ -121,6 +122,42 @@ Der Server kann jedem Client beim Verbinden Regeln mitgeben, wie Todos einzusort
 
 In der NT-Infrastruktur liegt die Datei in NT-Brain unter `core/config/things/sortierregeln.md`, der Eintrag in `core/config/mcps.json` setzt die Variable.
 
+## Things-Filter
+
+Things bringt ab 3.26 einen eigenen MCP-Server mit (`thingscli mcp`, [Artikel](https://culturedcode.com/things/support/articles/8842121/)). Er kann endgueltig loeschen und kennt keine Sortierregeln. Der Filter (`dist/filter/index.js`) steht davor, prueft jeden Schreibzugriff und lehnt Verstoesse mit Begruendung ab. Er braucht weder Token noch Zusatzpakete. Stand: Testlauf neben dem Server oben.
+
+| Erlaubt | Gesperrt |
+|---|---|
+| Lesen, Listen und Eintraege in Things zeigen | `DeleteItems`, `SetSettings`, `DuplicateItems`, `ReorderItems`, `CreateNextCopiesOfRepeatingItems`, jedes unbekannte Werkzeug |
+| neue Todos im Eingang (ohne `when`) oder in `allowedListIds` | andere Listen, Ueberschriften, Projekte, Bereiche, Tags |
+| genau ein Haupt-Tag, dazu Zusatz-Tags | kein, mehrere oder unbekannte Haupt-Tags |
+| Notizen und Checklisten ergaenzen | Titel aendern, Notizen ersetzen, verschieben, abhaken, Papierkorb |
+| Startdatum fuer Todos ausserhalb des Eingangs | `someday`, Startdatum fuer Todos im Eingang |
+
+Die Pruefung steht in `src/filter/policy.ts`. Erlaubt ist nur, was dort eingetragen ist. Ein Verstoss sperrt den ganzen Aufruf.
+
+| Variable | Inhalt |
+|---|---|
+| `THINGS_FILTER_RULES` | Pfad der Regeldatei, Pflicht. Fehlt sie oder ist sie fehlerhaft, startet der Filter nicht |
+| `THINGS_MCP_INSTRUCTIONS` | [Sortierregeln](#sortierregeln), optional |
+| `THINGS_FILTER_LOG` | Protokoll der Schreibzugriffe und Ablehnungen, optional. JSON je Zeile, ohne Titel und Notizen |
+
+Regeldatei:
+
+```json
+{ "allowedListIds": [], "mainTags": ["dev", "Projekt"], "extraTags": ["now"] }
+```
+
+In der NT-Infrastruktur liegt sie in NT-Brain unter `core/config/things/filter-regeln.json`. Einrichten in Claude Code:
+
+```bash
+claude mcp add --scope user things-filter -e THINGS_FILTER_RULES=<regeldatei> -e THINGS_FILTER_LOG=<protokoll> -- node <checkout>/dist/filter/index.js
+```
+
+Rueckweg: `claude mcp remove --scope user things-filter`.
+
+Grenze: Der Filter schuetzt nur Zugriffe, die ueber ihn laufen. Der Server oben und `thingscli` direkt bleiben ungeprueft.
+
 ## Werkzeuge im Detail
 
 ### when und deadline
@@ -213,6 +250,7 @@ src/
   auth.ts         Token nur aus THINGS_AUTH_TOKEN
   instructions.ts Sortierregeln aus THINGS_MCP_INSTRUCTIONS
   read.ts         Lesen ueber things-read.jxa
+  filter/         Things-Filter: policy.ts (Regeln), index.ts (Server)
   paths.ts        Pfade zu den JXA-Skripten
 scripts/
   things-read.jxa         Lesewerkzeuge

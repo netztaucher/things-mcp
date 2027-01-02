@@ -171,9 +171,7 @@ describe("Regel 10: repeat gezielt fuer erlaubte Haupt-Tags bei create", () => {
         ],
       })
     ).toMatch(/Wiederholungen/);
-    expect(
-      reasons(neu({ repeat: { every: 1, unit: "month" } }))
-    ).toMatch(/repeat gesperrt/);
+    expect(reasons(neu({ repeat: { every: 1, unit: "month" } }))).toMatch(/repeat gesperrt/);
     expect(
       rCheck({
         items: [

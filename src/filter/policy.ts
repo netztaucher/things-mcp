@@ -9,6 +9,8 @@ export interface Rules {
   mainTags: string[];
   /** Duerfen zusaetzlich zum Haupt-Tag stehen. */
   extraTags: string[];
+  /** Haupt-Tags, fuer die neue Todos mit repeat angelegt werden duerfen (z. B. Buchhaltung). */
+  repeatAllowedMainTags?: string[];
 }
 
 export interface Verdict {
@@ -64,6 +66,7 @@ const CREATE_ATTRIBUTES = new Set([
   "notes",
   "checklist-items",
   "list-id",
+  "repeat",
 ]);
 const UPDATE_ATTRIBUTES = new Set(SHARED_ATTRIBUTES);
 const CHECKLIST_KEYS = ["checklist-items", "append-checklist-items", "prepend-checklist-items"];
@@ -130,6 +133,32 @@ function checkChecklist(key: string, value: unknown): string[] {
   return [...new Set(reasons)];
 }
 
+const REPEAT_UNITS = new Set(["day", "week", "month", "year"]);
+
+function checkRepeat(value: unknown, tags: string[], rules: Rules): string[] {
+  const allowed = (rules.repeatAllowedMainTags ?? []).map(norm);
+  if (allowed.length === 0) {
+    return ["repeat gesperrt: Wiederholungen legt Marco selbst an"];
+  }
+  const hasAllowedMainTag = tags.some((t) => allowed.includes(norm(t)));
+  if (!hasAllowedMainTag) {
+    return [
+      `repeat nur fuer neue Todos mit Haupt-Tag: ${(rules.repeatAllowedMainTags ?? []).join(", ")}`,
+    ];
+  }
+  if (
+    !isObj(value) ||
+    typeof value.every !== "number" ||
+    !Number.isInteger(value.every) ||
+    value.every < 1 ||
+    typeof value.unit !== "string" ||
+    !REPEAT_UNITS.has(value.unit)
+  ) {
+    return ["repeat muss ein Objekt mit ganzzahligem every >= 1 und gueltigem unit sein"];
+  }
+  return [];
+}
+
 function checkWhen(value: unknown): string[] {
   if (typeof value !== "string") return ["when muss ein Text sein"];
   return norm(value).startsWith("someday") ? ["Irgendwann (someday) setzt nur Marco"] : [];
@@ -169,6 +198,10 @@ function checkTodo(item: Obj, rules: Rules): Verdict {
     }
   }
 
+  if (create && attrs.repeat !== undefined) {
+    const effectiveTags = [...(tags ?? []), ...(addTags ?? [])];
+    reasons.push(...checkRepeat(attrs.repeat, effectiveTags, rules));
+  }
   if (create) {
     if (typeof attrs.title !== "string" || !attrs.title.trim()) reasons.push("title fehlt");
     const list = attrs["list-id"];
@@ -228,10 +261,20 @@ export function parseRules(text: string): Rules {
     }
     return v as string[];
   };
-  const rules = {
+  const optionalList = (key: string): string[] | undefined => {
+    const v = raw[key];
+    if (v === undefined) return undefined;
+    if (!Array.isArray(v) || !v.every((t) => typeof t === "string" && t.trim())) {
+      throw new Error(`${key} muss eine Liste von Texten sein`);
+    }
+    return v as string[];
+  };
+  const repeatAllowedMainTags = optionalList("repeatAllowedMainTags");
+  const rules: Rules = {
     allowedListIds: list("allowedListIds"),
     mainTags: list("mainTags"),
     extraTags: list("extraTags"),
+    ...(repeatAllowedMainTags !== undefined ? { repeatAllowedMainTags } : {}),
   };
   if (!rules.mainTags.length) throw new Error("mainTags ist leer");
   return rules;
@@ -241,6 +284,9 @@ export function rulesText(rules: Rules): string {
   const where = rules.allowedListIds.length
     ? `im Eingang oder in diesen Listen (list-id): ${rules.allowedListIds.join(", ")}`
     : "im Eingang (ohne list-id und ohne when)";
+  const repeatLine = rules.repeatAllowedMainTags?.length
+    ? `- Wiederholungen (repeat) nur bei neuen Todos mit Haupt-Tag: ${rules.repeatAllowedMainTags.join(", ")}. Bestehende Todos nie nachtraeglich auf repeat stellen, nichts loeschen.`
+    : "- Keine Wiederholungen (repeat) setzen.";
   return [
     "# Things-Filter",
     "",
@@ -249,6 +295,7 @@ export function rulesText(rules: Rules): string {
     `- Neue Todos nur ${where}.`,
     `- Genau ein Haupt-Tag: ${rules.mainTags.join(", ")}. Zusaetzlich erlaubt: ${rules.extraTags.join(", ")}.`,
     "- Bestehende Todos: Notizen und Checkliste nur ergaenzen, Titel nicht aendern, nicht verschieben, nicht abhaken.",
+    repeatLine,
     "- Kein someday. Startdatum nur bei Todos, die nicht mehr im Eingang liegen.",
     "- Keine Projekte, Ueberschriften, Bereiche oder Tags anlegen oder aendern. Nichts loeschen.",
   ].join("\n");

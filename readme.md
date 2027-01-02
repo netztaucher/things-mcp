@@ -133,6 +133,7 @@ Things bringt ab 3.26 einen eigenen MCP-Server mit (`thingscli mcp`, [Artikel](h
 | genau ein Haupt-Tag, dazu Zusatz-Tags | kein, mehrere oder unbekannte Haupt-Tags |
 | Notizen und Checklisten ergaenzen | Titel aendern, Notizen ersetzen, verschieben, abhaken, Papierkorb |
 | Startdatum fuer Todos ausserhalb des Eingangs | `someday`, Startdatum fuer Todos im Eingang |
+| `repeat` nur bei neuen Todos mit Haupt-Tag aus `repeatAllowedMainTags` (optional) | `repeat` auf bestehenden Todos, ohne Freigabe oder mit anderem Haupt-Tag |
 
 Die Pruefung steht in `src/filter/policy.ts`. Erlaubt ist nur, was dort eingetragen ist. Ein Verstoss sperrt den ganzen Aufruf.
 
@@ -145,7 +146,7 @@ Die Pruefung steht in `src/filter/policy.ts`. Erlaubt ist nur, was dort eingetra
 Regeldatei:
 
 ```json
-{ "allowedListIds": [], "mainTags": ["dev", "Projekt"], "extraTags": ["now"] }
+{ "allowedListIds": [], "mainTags": ["dev", "Projekt"], "extraTags": ["now"], "repeatAllowedMainTags": ["Buchhaltung"] }
 ```
 
 In der NT-Infrastruktur liegt sie in NT-Brain unter `core/config/things/filter-regeln.json`. Einrichten in Claude Code:

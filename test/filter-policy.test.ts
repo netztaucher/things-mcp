@@ -119,6 +119,80 @@ describe("Regel 9: Werkzeuge", () => {
   });
 });
 
+describe("Regel 10: repeat gezielt fuer erlaubte Haupt-Tags bei create", () => {
+  const taxRules: Rules = {
+    allowedListIds: ["firma-id"],
+    mainTags: ["dev", "Buchhaltung"],
+    extraTags: ["now"],
+    repeatAllowedMainTags: ["Buchhaltung"],
+  };
+  const rCheck = (args: unknown) => checkWrite(args, taxRules).reasons.join("\n");
+
+  it("erlaubt repeat fuer neues Buchhaltung-Todo mit gueltiger Regel", () => {
+    expect(
+      rCheck({
+        items: [
+          {
+            type: "to-do",
+            attributes: {
+              title: "LStA 2027-01",
+              tags: ["Buchhaltung"],
+              "list-id": "firma-id",
+              when: "2027-02-03",
+              deadline: "2027-02-10",
+              repeat: { every: 1, unit: "month", on: [{ day: 10 }], "deadline-days": 7 },
+            },
+          },
+        ],
+      })
+    ).toBe("");
+  });
+
+  it("sperrt repeat bei anderem Haupt-Tag, bei update, ohne Freigabe und bei ungueltiger Form", () => {
+    expect(
+      rCheck({
+        items: [
+          {
+            type: "to-do",
+            attributes: { title: "x", tags: ["dev"], repeat: { every: 1, unit: "month" } },
+          },
+        ],
+      })
+    ).toMatch(/repeat nur fuer neue Todos mit Haupt-Tag: Buchhaltung/);
+    expect(
+      rCheck({
+        items: [
+          {
+            type: "to-do",
+            operation: "update",
+            id: "t1",
+            attributes: { repeat: { every: 1, unit: "month" } },
+          },
+        ],
+      })
+    ).toMatch(/Wiederholungen/);
+    expect(reasons(neu({ repeat: { every: 1, unit: "month" } }))).toMatch(/repeat gesperrt/);
+    expect(
+      rCheck({
+        items: [
+          {
+            type: "to-do",
+            attributes: { title: "x", tags: ["Buchhaltung"], repeat: { every: 0, unit: "month" } },
+          },
+        ],
+      })
+    ).toMatch(/every >= 1/);
+  });
+
+  it("parseRules und rulesText unterstuetzen repeatAllowedMainTags optional", () => {
+    expect(parseRules(JSON.stringify(taxRules))).toEqual(taxRules);
+    expect(rulesText(taxRules)).toContain("Wiederholungen (repeat) nur bei neuen Todos");
+    expect(() =>
+      parseRules(JSON.stringify({ ...taxRules, repeatAllowedMainTags: "Buchhaltung" }))
+    ).toThrow();
+  });
+});
+
 describe("Form der Anfrage", () => {
   it("lehnt ab, was nicht passt", () => {
     for (const args of [
